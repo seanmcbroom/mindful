@@ -1,44 +1,49 @@
-// DOM helpers shared by the pause page, popup and options page.
+// DOM helpers. Every Mindful surface lives in its own shadow root so the page's CSS and
+// scripts can't touch it; helpers take that root explicitly.
 
-const M = require("./messages");
-const { fmtCountdown, fmtMinutes, nextDayStart } = require("./time");
-const { isLoosening } = require("./ops");
-const { normalizePhrase, randomPhrase } = require("./friction");
-
-function send(type, payload = {}) {
-  return chrome.runtime.sendMessage({ type, ...payload });
-}
+const { fmtCountdown, fmtMinutes, nextDayStart } = require("../shared/time");
+const { isLoosening } = require("../shared/ops");
+const { normalizePhrase, randomPhrase } = require("../shared/friction");
+const actions = require("./actions");
+const CSS = require("./styles.css");
 
 const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 function esc(s) {
   return String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, (c) => ESC[c]);
 }
 
-const $ = (sel, root = document) => root.querySelector(sel);
+const $ = (sel, root) => root.querySelector(sel);
 
-/** Fill every [data-until] element with its countdown. Emits "mindfull:elapsed" when one hits zero. */
-function tickCountdowns() {
+/** Add a shadow-DOM host to the page and return { host, root } where root is a `.mf` element. */
+function mountHost(id, parent = document.documentElement) {
+  const host = document.createElement("div");
+  host.id = id;
+  const shadow = host.attachShadow({ mode: "open" });
+  shadow.innerHTML = `<style>${CSS}</style><div class="mf"></div>`;
+  parent.appendChild(host);
+  return { host, root: shadow.querySelector(".mf") };
+}
+
+/** Fill every [data-until] element with its countdown. Fires "mindful:elapsed" on root when one hits zero. */
+function tickCountdowns(root) {
   const now = Date.now();
-  for (const el of document.querySelectorAll("[data-until]")) {
+  for (const el of root.querySelectorAll("[data-until]")) {
     const left = Number(el.dataset.until) - now;
     el.textContent = fmtCountdown(left);
     if (left <= 0 && !el.dataset.elapsed) {
       el.dataset.elapsed = "1";
-      document.dispatchEvent(new CustomEvent("mindfull:elapsed"));
+      root.dispatchEvent(new CustomEvent("mindful:elapsed"));
     }
   }
 }
 
-/** Keeps countdowns live. Call tickCountdowns() right after rendering so they're never blank. */
-function startTicker() {
-  tickCountdowns();
-  return setInterval(tickCountdowns, 500);
+/** Keeps countdowns live. */
+function startTicker(root) {
+  tickCountdowns(root);
+  return setInterval(() => tickCountdowns(root), 500);
 }
 
-/**
- * Run cb just after every day start (04:00). Daily counts and "closed until 04:00" change
- * then without the background writing anything, so open pages wouldn't notice otherwise.
- */
+/** Run cb just after every day start (04:00), when daily counts change without anything being written. */
 function onDayStart(cb) {
   setTimeout(() => {
     cb();
@@ -46,22 +51,15 @@ function onDayStart(cb) {
   }, nextDayStart(Date.now()) - Date.now() + 1000);
 }
 
-/** Re-run cb whenever the background writes state. */
-function onStateChange(cb) {
-  chrome.storage.onChanged.addListener((_changes, area) => {
-    if (area === "local") cb();
-  });
-}
-
 let toastTimer;
-function toast(message, kind = "info") {
-  let el = $("#mf-toast");
+function toast(root, message, kind = "info") {
+  let el = $("#mf-toast", root);
   if (!el) {
     el = document.createElement("div");
     el.id = "mf-toast";
     el.className = "toast";
     el.setAttribute("role", "status");
-    document.body.appendChild(el);
+    root.appendChild(el);
   }
   el.textContent = message;
   el.dataset.kind = kind;
@@ -70,10 +68,8 @@ function toast(message, kind = "info") {
   toastTimer = setTimeout(() => el.classList.remove("show"), 3600);
 }
 
-/**
- * Asks the user to type a commitment phrase (no pasting). Resolves to the typed phrase, or null.
- */
-function commitModal({ label, cooldownMinutes, op }) {
+/** Asks the user to type a commitment phrase (no pasting). Resolves to the typed phrase, or null. */
+function commitModal(root, { label, cooldownMinutes, op }) {
   return new Promise((resolve) => {
     const phrase = randomPhrase(op);
     const delay =
@@ -94,12 +90,12 @@ function commitModal({ label, cooldownMinutes, op }) {
           <button type="button" class="btn" data-act="cancel">Cancel</button>
         </div>
       </div>`;
-    document.body.appendChild(wrap);
+    root.appendChild(wrap);
     const input = $("input", wrap);
     const ok = $('[data-act="ok"]', wrap);
     const block = (e) => {
       e.preventDefault();
-      toast("Pasting is turned off here. Type the sentence instead.");
+      toast(root, "Pasting is turned off here. Type the sentence instead.");
     };
     input.addEventListener("paste", block);
     input.addEventListener("drop", block);
@@ -111,15 +107,15 @@ function commitModal({ label, cooldownMinutes, op }) {
       ok.disabled = !matches();
     });
     const close = (value) => {
-      document.removeEventListener("keydown", onKey);
       wrap.remove();
       resolve(value);
     };
-    const onKey = (e) => {
+    // Keys typed in the box must not reach the page's own shortcuts.
+    input.addEventListener("keydown", (e) => {
+      e.stopPropagation();
       if (e.key === "Escape") close(null);
       if (e.key === "Enter" && matches()) close(input.value);
-    };
-    document.addEventListener("keydown", onKey);
+    });
     wrap.addEventListener("click", (e) => {
       const act = e.target.closest("[data-act]");
       if (e.target === wrap || (act && act.dataset.act === "cancel")) close(null);
@@ -131,18 +127,18 @@ function commitModal({ label, cooldownMinutes, op }) {
 
 /**
  * Submit an op: tightening ops go straight through, loosening ones go through the
- * commit modal first. `ctx` is the latest { state, now } from GET_STATE.
+ * commit modal first. `ctx` is the latest { state, now } from getState().
  */
-async function submitOp(op, ctx, label) {
+async function submitOp(root, op, ctx, label) {
   let phrase;
   if (isLoosening(op, ctx.state, Date.now())) {
-    phrase = await commitModal({ label, cooldownMinutes: ctx.state.settings.cooldownMinutes, op });
+    phrase = await commitModal(root, { label, cooldownMinutes: ctx.state.settings.cooldownMinutes, op });
     if (phrase === null) return { ok: false, cancelled: true };
   }
-  const res = await send(M.APPLY_OP, { op, phrase });
-  if (!res || !res.ok) toast((res && res.error) || "Something went wrong.", "error");
-  else if (res.pending) toast(`Change requested. It applies in ${fmtCountdown(res.pending.applyAt - Date.now())} unless you cancel it.`);
+  const res = actions.applyOpMsg(op, phrase);
+  if (!res || !res.ok) toast(root, (res && res.error) || "Something went wrong.", "error");
+  else if (res.pending) toast(root, `Change requested. It applies in ${fmtCountdown(res.pending.applyAt - Date.now())} unless you cancel it.`);
   return res || { ok: false };
 }
 
-module.exports = { send, esc, $, startTicker, tickCountdowns, onStateChange, onDayStart, toast, commitModal, submitOp };
+module.exports = { esc, $, mountHost, startTicker, tickCountdowns, onDayStart, toast, commitModal, submitOp };

@@ -8,8 +8,7 @@ const DEFAULT_SETTINGS = {
   sites: [],                // [{ domain, dailyLimit: null | integer >= 0 }] (null = use default)
   defaultDailyLimit: 5,     // null = no limit
   schedules: [],            // [{ id, days: [0-6], start: "HH:MM", end: "HH:MM", sites: "all" | [domain] }]
-  baseWait: 10,             // seconds to wait before the first Enter on a site each day (resets at 04:00)
-  maxWait: 120,             // cap for the escalating wait
+  wait: 5,                  // seconds to wait before Enter unlocks (the same every time)
   cooldownMinutes: 10,      // delay before a loosening change takes effect
   unlockDurations: [5, 10, 15, 30], // minutes offered after "Enter"
 };
@@ -19,8 +18,7 @@ const DEFAULT_RUNTIME = {
   focus: null,      // { endsAt }
   paused: null,     // { until: number | null }  (null until = turned off)
   pending: [],      // [{ id, op, applyAt, createdAt }]
-  pauseStarts: {},  // { ["<tabId>:<domain>"]: startedAt }
-  active: null,     // { domain, since }: listed site currently in front, for time tracking
+  pauseStarts: {},  // { ["<page token>:<domain>"]: startedAt }
 };
 
 // Option lists shown in the UI. DEV builds add 1-minute entries for testing.
@@ -29,8 +27,7 @@ const CHOICES = {
   unlockDurations: [...DEV_MINUTE, 5, 10, 15, 20, 30, 45, 60],
   focusMinutes: [...DEV_MINUTE, 25, 50, 90],
   cooldownMinutes: [...DEV_MINUTE, 5, 10, 15, 30, 60, 120],
-  baseWait: [5, 10, 15, 20, 30, 60],
-  maxWait: [30, 60, 120, 180, 300],
+  wait: [3, 5, 10, 15, 20, 30],
   dailyLimit: [0, 1, 2, 3, 5, 10, 20, 50],
   pauseMinutes: [15, 60, 240],
 };

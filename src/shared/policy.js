@@ -2,7 +2,6 @@
 
 const { dayKey, nextDayStart } = require("./time");
 const { activeRestriction } = require("./schedule");
-const { waitSeconds } = require("./friction");
 
 /** Effective daily unlock limit for a site (null = unlimited). */
 function effectiveLimit(settings, domain) {
@@ -43,7 +42,7 @@ function siteStatus(state, domain, now) {
     domain,
     unlocksToday: count,
     limit,
-    waitSeconds: waitSeconds(count, settings),
+    waitSeconds: settings.wait,
     until: null,
     reason: null,
   };

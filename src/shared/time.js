@@ -2,7 +2,7 @@
 
 const pad = (n) => String(n).padStart(2, "0");
 
-/** A Mindfull "day" runs from 04:00 to 04:00 local, so a 1 am scroll counts toward the evening before. */
+/** A Mindful "day" runs from 04:00 to 04:00 local, so a 1 am scroll counts toward the evening before. */
 const DAY_START_HOUR = 4;
 
 /** The day `now` belongs to, e.g. "2026-11-15" (03:59 on the 16th is still the 15th). */
