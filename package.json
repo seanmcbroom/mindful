@@ -1,27 +1,17 @@
 {
-  "name": "mindfull",
+  "name": "mindful",
   "version": "0.1.0",
   "description": "A short wait in front of the sites you open on autopilot.",
   "private": true,
   "scripts": {
     "build": "node scripts/build.js",
-    "build:chrome": "node scripts/build.js --browser=chrome",
-    "build:firefox": "node scripts/build.js --browser=firefox",
-    "build:all": "node scripts/build.js --browser=all",
-    "build:dev": "node scripts/build.js --browser=all --dev",
-    "icons": "node scripts/make-icons.js",
-    "screenshots": "npm run build:chrome && puppeteer browsers install chrome && node scripts/screenshots.js",
+    "build:dev": "node scripts/build.js --dev",
     "test": "jest",
-    "test:watch": "jest --watch",
-    "zip:chrome": "npm run build:chrome && node scripts/zip.js chrome",
-    "zip:firefox": "npm run build:firefox && node scripts/zip.js firefox",
-    "zip:all": "npm run build:all && node scripts/zip.js all"
+    "test:watch": "jest --watch"
   },
   "devDependencies": {
-    "adm-zip": "^0.5.16",
     "esbuild": "^0.28.0",
-    "jest": "^29.7.0",
-    "puppeteer": "^25.17.0"
+    "jest": "^29.7.0"
   },
   "jest": {
     "testEnvironment": "node",

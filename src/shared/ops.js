@@ -15,15 +15,10 @@ const SETTING_RULES = {
     loosens: (o, n) => limitValue(n) > limitValue(o),
     label: (v) => `Default daily opens: ${v === null ? "no limit" : v}`,
   },
-  baseWait: {
+  wait: {
     valid: (v) => isInt(v, 0, 3600),
     loosens: (o, n) => n < o,
-    label: (v) => `First wait: ${v}s`,
-  },
-  maxWait: {
-    valid: (v) => isInt(v, 0, 3600),
-    loosens: (o, n) => n < o,
-    label: (v) => `Longest wait: ${v}s`,
+    label: (v) => `Wait before Enter: ${v}s`,
   },
   cooldownMinutes: {
     valid: (v) => isInt(v, 0, 1440),

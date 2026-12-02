@@ -1,4 +1,4 @@
-const { trackUsage, usageToday, fmtUsage, todaySummary, MAX_SEGMENT_MS } = require("../src/shared/usage");
+const { creditUsage, usageToday, fmtUsage, todaySummary, MAX_SEGMENT_MS } = require("../src/shared/usage");
 const { advance } = require("../src/shared/ops");
 const { dayKey } = require("../src/shared/time");
 const { at, MON, makeState } = require("./helpers");
@@ -6,52 +6,38 @@ const { at, MON, makeState } = require("./helpers");
 const MIN = 60000;
 const today = dayKey(MON);
 
-describe("trackUsage", () => {
-  test("opens a segment, then credits it on the next flush", () => {
-    let s = trackUsage(makeState(), "youtube.com", MON);
-    expect(s.runtime.active).toEqual({ domain: "youtube.com", since: MON });
-    expect(s.usage).toEqual({});
-
-    s = trackUsage(s, "youtube.com", MON + MIN); // tick flush, still there
+describe("creditUsage", () => {
+  test("adds elapsed time to today's total for the site", () => {
+    let s = creditUsage(makeState(), "youtube.com", MON, MON + MIN);
     expect(s.usage[today]["youtube.com"]).toBe(MIN);
-    expect(s.runtime.active).toEqual({ domain: "youtube.com", since: MON + MIN });
-
-    s = trackUsage(s, null, MON + MIN + 30000); // switched away
+    s = creditUsage(s, "youtube.com", MON + MIN, MON + MIN + 30000);
     expect(s.usage[today]["youtube.com"]).toBe(MIN + 30000);
-    expect(s.runtime.active).toBeNull();
+    s = creditUsage(s, "reddit.com", MON, MON + 20000);
+    expect(s.usage[today]).toEqual({ "youtube.com": MIN + 30000, "reddit.com": 20000 });
   });
 
-  test("switching sites credits the previous one", () => {
-    let s = trackUsage(makeState(), "youtube.com", MON);
-    s = trackUsage(s, "reddit.com", MON + 20000);
-    expect(s.usage[today]).toEqual({ "youtube.com": 20000 });
-    expect(s.runtime.active.domain).toBe("reddit.com");
-  });
-
-  test("caps a single flush so sleep or a closed browser isn't counted", () => {
-    let s = trackUsage(makeState(), "youtube.com", MON);
-    s = trackUsage(s, null, MON + 3 * 3600000);
+  test("caps a single credit so sleep isn't counted", () => {
+    const s = creditUsage(makeState(), "youtube.com", MON, MON + 3 * 3600000);
     expect(s.usage[today]["youtube.com"]).toBe(MAX_SEGMENT_MS);
   });
 
-  test("ignores clock going backwards and does not mutate input", () => {
-    const start = trackUsage(makeState(), "youtube.com", MON);
+  test("ignores no segment, no site and a clock going backwards; does not mutate input", () => {
+    const start = makeState();
     const before = JSON.stringify(start);
-    const s = trackUsage(start, null, MON - 5000);
-    expect(s.usage).toEqual({});
+    expect(creditUsage(start, "youtube.com", null, MON).usage).toEqual({});
+    expect(creditUsage(start, null, MON, MON + MIN).usage).toEqual({});
+    expect(creditUsage(start, "youtube.com", MON, MON - 5000).usage).toEqual({});
+    creditUsage(start, "youtube.com", MON, MON + MIN);
     expect(JSON.stringify(start)).toBe(before);
   });
 });
 
 describe("usageToday", () => {
-  test("adds the live segment for that site only", () => {
-    const s = makeState({
-      usage: { [today]: { "youtube.com": 5 * MIN } },
-      runtime: { active: { domain: "youtube.com", since: MON - MIN } },
-    });
-    expect(usageToday(s, "youtube.com", MON)).toBe(6 * MIN);
+  test("reads today's total for that site only", () => {
+    const s = makeState({ usage: { [today]: { "youtube.com": 5 * MIN } } });
+    expect(usageToday(s, "youtube.com", MON)).toBe(5 * MIN);
     expect(usageToday(s, "reddit.com", MON)).toBe(0);
-    expect(usageToday(s, "youtube.com", at(2026, 11, 17, 10))).toBe(MAX_SEGMENT_MS); // new day, only the (capped) live part
+    expect(usageToday(s, "youtube.com", at(2026, 11, 17, 10))).toBe(0); // new day
   });
 });
 

@@ -1,12 +1,6 @@
-// Friction primitives: the escalating wait and the commitment sentence check.
+// Friction primitives: the commitment sentence check.
 
 const { COMMIT_PHRASES, REMOVE_SITE_PHRASES } = require("./defaults");
-
-/** Seconds to wait before "Enter" unlocks: base · 2^n, capped at maxWait. */
-function waitSeconds(unlocksToday, { baseWait, maxWait }) {
-  const n = Math.max(0, Math.min(unlocksToday || 0, 20));
-  return Math.min(maxWait, baseWait * Math.pow(2, n));
-}
 
 /** Case/punctuation/whitespace-insensitive normalisation for phrase comparison. */
 function normalizePhrase(s) {
@@ -35,4 +29,4 @@ function randomPhrase(op) {
   return list[Math.floor(Math.random() * list.length)];
 }
 
-module.exports = { waitSeconds, normalizePhrase, phrasesFor, isCommitPhrase, randomPhrase };
+module.exports = { normalizePhrase, phrasesFor, isCommitPhrase, randomPhrase };

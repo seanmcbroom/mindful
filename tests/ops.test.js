@@ -37,7 +37,7 @@ describe("isLoosening", () => {
     expect(loose({ type: "startFocus", minutes: 25 })).toBe(false);
     expect(loose({ type: "resumeProtection" })).toBe(false);
     expect(loose({ type: "setDailyLimit", domain: "youtube.com", value: 2 })).toBe(false);
-    expect(loose({ type: "setSetting", key: "baseWait", value: 30 })).toBe(false);
+    expect(loose({ type: "setSetting", key: "wait", value: 30 })).toBe(false);
     expect(loose({ type: "setSetting", key: "cooldownMinutes", value: 30 })).toBe(false);
     expect(loose({ type: "setSetting", key: "defaultDailyLimit", value: 3 })).toBe(false);
     expect(loose({ type: "setSetting", key: "unlockDurations", value: [5, 10] })).toBe(false);
@@ -50,8 +50,7 @@ describe("isLoosening", () => {
     expect(loose({ type: "removeSchedule", id: "s1" })).toBe(true);
     expect(loose({ type: "setDailyLimit", domain: "youtube.com", value: 10 })).toBe(true);
     expect(loose({ type: "setSetting", key: "defaultDailyLimit", value: null })).toBe(true);
-    expect(loose({ type: "setSetting", key: "baseWait", value: 5 })).toBe(true);
-    expect(loose({ type: "setSetting", key: "maxWait", value: 60 })).toBe(true);
+    expect(loose({ type: "setSetting", key: "wait", value: 3 })).toBe(true);
     expect(loose({ type: "setSetting", key: "cooldownMinutes", value: 5 })).toBe(true);
     expect(loose({ type: "setSetting", key: "unlockDurations", value: [5, 60] })).toBe(true);
     expect(loose({ type: "updateSchedule", schedule: { ...sched, end: "16:00" } })).toBe(true);

@@ -10,19 +10,18 @@ describe("siteStatus", () => {
     expect(siteStatus(makeState(), "example.com", MON)).toMatchObject({ mode: "allowed", reason: "unlisted" });
   });
 
-  test("listed site with nothing special -> pause with base wait", () => {
+  test("listed site with nothing special -> pause with the wait", () => {
     expect(siteStatus(makeState(), "youtube.com", MON)).toMatchObject({
       mode: "pause",
-      waitSeconds: 10,
+      waitSeconds: 5,
       unlocksToday: 0,
       limit: 5,
     });
   });
 
-  test("wait escalates with today's unlock count", () => {
+  test("the wait stays the same however many times you've opened the site today", () => {
     const s = makeState({ stats: { [today]: { "youtube.com": 2 } } });
-    expect(siteStatus(s, "youtube.com", MON)).toMatchObject({ mode: "pause", waitSeconds: 40, unlocksToday: 2 });
-    expect(siteStatus(s, "reddit.com", MON).waitSeconds).toBe(10);
+    expect(siteStatus(s, "youtube.com", MON)).toMatchObject({ mode: "pause", waitSeconds: 5, unlocksToday: 2 });
   });
 
   test("active unlock -> allowed until expiry", () => {
@@ -55,9 +54,8 @@ describe("siteStatus", () => {
       reason: "limit",
       until: dayStart,
       unlocksToday: 5,
-      waitSeconds: 120,
     });
-    expect(siteStatus(s, "youtube.com", dayStart)).toMatchObject({ mode: "pause", unlocksToday: 0, waitSeconds: 10 });
+    expect(siteStatus(s, "youtube.com", dayStart)).toMatchObject({ mode: "pause", unlocksToday: 0, waitSeconds: 5 });
     expect(usageToday(s, "youtube.com", lastSecond)).toBe(3600000);
     expect(usageToday(s, "youtube.com", dayStart)).toBe(0);
   });
